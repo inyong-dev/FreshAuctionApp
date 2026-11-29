@@ -20,11 +20,9 @@ FreshAuctionApp은 공공데이터포털의 농수축산물 통합유통통계 A
 - Firebase Authentication 기반 사용자 인증
 - MVVM 구조와 Kotlin Coroutines를 활용한 비동기 처리
 
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/1655da57-6102-4c40-818f-f47d567b69b6" width="22%">
-  <img src="https://github.com/user-attachments/assets/6c7e42f8-cad7-4389-9760-d55508464d61" width="22%">
-  <img src="https://github.com/user-attachments/assets/360d6509-d0b7-4156-afc8-59746a4d8b5e" width="22%">
-</p>
+| 로그인 | 검색 | 검색 결과 |
+|:---:|:---:|:---:|
+| <img src="https://github.com/user-attachments/assets/1655da57-6102-4c40-818f-f47d567b69b6" width="75%"> | <img src="https://github.com/user-attachments/assets/6c7e42f8-cad7-4389-9760-d55508464d61" width="75%"> | <img src="https://github.com/user-attachments/assets/360d6509-d0b7-4156-afc8-59746a4d8b5e" width="75%"> |
 
 ## ✨ 2. 주요 기능
 
@@ -77,10 +75,22 @@ MVVM 구조를 기반으로 화면 구성, 데이터 처리, 네트워크 통신
 
 공공데이터포털의 농수축산물 통합유통통계 API를 연동해 농산물별 경락가격을 조회하도록 구현했습니다.
 
-**검색 조건**
-- 농산물 분류 코드
-- 거래 날짜
-- 페이지당 조회 건수
+**API 요청 정보**
+
+| 항목 | 내용 |
+|---|---|
+| 제공 기관 | 공공데이터포털 |
+| API | 농수축산물 통합유통통계 |
+| 통신 방식 | REST API |
+| 응답 형식 | JSON |
+
+**주요 요청 파라미터**
+
+| 파라미터 | 설명 |
+|---|---|
+| 실제 파라미터명 | 농산물 분류 코드 |
+| 실제 파라미터명 | 거래 날짜 |
+| 실제 파라미터명 | 조회 건수 |
 
 **요청 및 응답 처리 과정**
 
@@ -103,27 +113,26 @@ MVVM 구조를 기반으로 화면 구성, 데이터 처리, 네트워크 통신
 | FreshData | 검색 결과에 포함된 농산물별 경락가격 데이터 저장 |
 
 **테이블 관계**
-- `SaveItem.id`를 부모 테이블의 기본 키로 사용
-- `FreshData.saveId`를 외래 키로 사용
-- 하나의 검색 기록에 여러 경락가격 데이터 연결
-- `ForeignKey.CASCADE`를 적용해 검색 기록 삭제 시 관련 상세 데이터도 함께 삭제
+- `SaveItem.id`: 검색 기록의 기본 키
+- `FreshData.saveId`: 검색 기록을 참조하는 외래 키
+- 하나의 검색 기록에 여러 경락가격 상세 데이터를 연결하는 1:N 관계
+- `ForeignKey.CASCADE`를 적용해 검색 기록 삭제 시 연결된 상세 데이터도 함께 삭제
 
 ### 5.3. Paging3 기반 로컬 데이터 조회
 
-저장된 검색 기록과 경락가격 데이터가 증가하더라도 전체 데이터를 한 번에 불러오지 않도록 Paging3를 적용했습니다.
+저장된 검색 기록과 경락가격 데이터를 페이지 단위로 조회하기 위해 Paging3를 적용했습니다.
 
 **구현 과정**
-1. Room DAO에서 `DataSource.Factory`를 통해 데이터 조회
-2. `PagingSource`를 통해 페이지 단위 데이터 공급
-3. `PagingConfig(pageSize = 20)`으로 페이지 크기 설정
-4. `LiveData<PagingData>`를 통해 데이터 변경 상태 전달
-5. `PagingDataAdapter`의 `submitData()`로 RecyclerView 갱신
+1. Room DAO에서 `PagingSource`를 반환하도록 데이터 조회
+2. `Pager`와 `PagingConfig(pageSize = 20)`을 통해 페이징 설정
+3. `LiveData<PagingData>`를 통해 데이터 전달
+4. `PagingDataAdapter`의 `submitData()`로 RecyclerView 갱신
 
 **DiffUtil 적용**
-- `areItemsTheSame()`: 데이터 ID 비교
-- `areContentsTheSame()`: 데이터 내용 비교
+- `areItemsTheSame()`: 데이터 ID를 비교해 동일 항목인지 확인
+- `areContentsTheSame()`: 데이터 내용을 비교해 변경 여부 확인
 
-이를 통해 데이터 항목의 동일 여부와 변경 여부를 구분하고, 변경된 항목을 중심으로 목록을 갱신하도록 구성했습니다.
+DiffUtil을 활용해 목록 항목의 동일 여부와 변경 여부를 구분하고, 필요한 항목만 갱신하도록 구성했습니다.
 
 ### 5.4. Coroutine 기반 비동기 처리 및 UI 상태 관리
 
@@ -135,24 +144,17 @@ MVVM 구조를 기반으로 화면 구성, 데이터 처리, 네트워크 통신
 - `lifecycleScope`: Fragment 생명주기에 맞춘 비동기 작업 실행
 - `SingleLiveEvent`: 화면 전환 및 일회성 이벤트 처리
 
-## 🛡️ 6. 예외 처리 및 데이터 관리
+## 🛡️ 6. 예외 처리
 
 **네트워크 요청 예외 처리**
-- HTTP 요청을 Coroutine의 IO Dispatcher에서 실행
+- HTTP 요청을 Coroutine의 IO Dispatcher에서 실행해 메인 스레드와 분리
 - API 응답이 비어 있는 경우 오류 메시지 전달
-- `CoroutineExceptionHandler`를 활용한 비동기 예외 처리
-- 오류 메시지를 LiveData로 전달하고 화면에 표시
-
-**로컬 데이터 관리**
-- 검색 기록과 경락가격 상세 데이터를 별도 Entity로 관리
-- 외래 키를 활용한 데이터 관계 설정
-- 검색 기록 삭제 시 연결된 상세 데이터 함께 삭제
-- Paging3를 활용한 페이지 단위 데이터 조회
-
+- `CoroutineExceptionHandler`를 활용해 처리되지 않은 Coroutine 예외 처리
+- 오류 메시지를 LiveData로 전달하고 Fragment에서 화면에 표시
+- 
 ## 💡 7. 회고 및 개선 방향
 
-- **데이터 모델링:** 검색 기록과 상세 데이터를 별도 Entity로 분리하고 외래 키로 연결하면서 Room을 활용한 관계형 데이터 관리 구조를 구현함.
-- **비동기 처리:** Coroutine과 LiveData를 활용해 네트워크 및 데이터베이스 작업과 UI 데이터 갱신을 분리함.
-- **데이터 조회:** Paging3와 DiffUtil을 적용해 로컬 저장 목록을 페이지 단위로 조회하고 변경된 항목을 구분하는 방법을 익힘.
-- **향후 개선:** 외부 API의 응답 지연과 일시적인 실패에 대응하기 위한 재시도 정책, 네트워크 연결이 없는 환경에서의 오프라인 조회, 서버 응답과 로컬 저장 데이터 간 일관성 관리가 필요함.
-
+- **데이터 모델링:** 검색 기록과 경락가격 상세 데이터를 별도 Entity로 분리하고 외래 키로 연결해 Room의 관계형 데이터 관리 방식 구현
+- **비동기 처리:** Coroutine과 LiveData를 활용해 네트워크 및 데이터베이스 작업과 UI 데이터 갱신을 분리하고, 비동기 데이터 처리 흐름 이해
+- **데이터 조회:** Paging3와 DiffUtil을 적용해 로컬 데이터를 페이지 단위로 조회하고, 변경된 항목을 효율적으로 갱신하는 구조 구현
+- **향후 개선:** 외부 API의 응답 지연과 일시적인 실패에 대응하기 위한 재시도 정책, 네트워크 연결이 없는 환경에서의 오프라인 조회, 외부 API 응답과 로컬 데이터베이스에 저장된 데이터 간 일관성 관리 필요
