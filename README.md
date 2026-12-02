@@ -1,5 +1,8 @@
 
 # 🍎 FreshAuctionApp
+> 2022-05-24~ 2022-06-11 | 개발 기간 | 개인 프로젝트 </br>
+> Role Android 앱 전체 개발 (API 연동, 로컬 DB, 인증) </br>
+**`Tech Stack`** `Kotlin` `MVVM` `Room` `Paging3` `OkHttp` `Moshi` `Firebase Authentication`
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/ddc64b61-0ee3-4a1a-a3c7-c14f43a2a832" width="30%">
@@ -42,7 +45,7 @@ FreshAuctionApp은 공공데이터포털의 농수축산물 통합유통통계 A
 |---|---|---|
 | Language | Kotlin | Android 애플리케이션 개발 |
 | Architecture | MVVM | View와 ViewModel의 역할 분리 |
-| Network | OkHttp3 | 공공데이터 REST API HTTP 요청 |
+| Network | OkHttp3, kotlin-coroutines-okhttp | 공공데이터 REST API 요청, OkHttp 호출과 Coroutine 연결 |
 | JSON | Moshi | JSON 응답을 Kotlin 데이터 클래스로 변환 |
 | Local DB | Room | 검색 기록 및 경락가격 데이터 저장·조회 |
 | Paging | AndroidX Paging3 | 로컬 저장 목록의 페이지 단위 조회 |
@@ -52,7 +55,7 @@ FreshAuctionApp은 공공데이터포털의 농수축산물 통합유통통계 A
 
 ## 🏗️ 4. 시스템 아키텍처
 
-MVVM 구조를 기반으로 화면 구성, 데이터 처리, 네트워크 통신, 로컬 데이터베이스의 역할을 분리했습니다.
+MVVM 구조를 기반으로 화면 구성, 데이터 처리, 네트워크 통신, 로컬 데이터베이스의 역할 분리
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/9ca8db0b-4fe0-40be-839b-0ce00edcd801" width="85%">
@@ -73,37 +76,49 @@ MVVM 구조를 기반으로 화면 구성, 데이터 처리, 네트워크 통신
 
 ### 5.1. 공공데이터 REST API 연동
 
-공공데이터포털의 농수축산물 통합유통통계 API를 연동해 농산물별 경락가격을 조회하도록 구현했습니다.
+공공데이터포털의 농수축산물 통합유통통계 API를 연동해 농산물별 경락가격을 조회
 
 **API 요청 정보**
 
 | 항목 | 내용 |
 |---|---|
 | 제공 기관 | 공공데이터포털 |
-| API | 농수축산물 통합유통통계 |
+| API | 농수축산물 통합유통통계 (`StatsInfoService`) |
+| 오퍼레이션 | `getDailyAdjStatsInfo` |
 | 통신 방식 | REST API |
-| 응답 형식 | JSON |
+| 응답 형식 | JSON (`_returnType=json`) |
+| 일일 트래픽 한도 | 10,000건 |
 
 **주요 요청 파라미터**
 
 | 파라미터 | 설명 |
 |---|---|
-| 실제 파라미터명 | 농산물 분류 코드 |
-| 실제 파라미터명 | 거래 날짜 |
-| 실제 파라미터명 | 조회 건수 |
+| `std_prdlst_code` | 표준품목코드 (앱에서 선택한 농산물에 대응) |
+| `delng_de` | 거래일자. 입력값의 `-`를 제거해 `yyyyMMdd`로 변환 |
+| `numOfRows` | 한 페이지 결과 수 (20·50·75·100 중 선택) |
+| `pageNo` | 1로 고정 |
 
 **요청 및 응답 처리 과정**
 
 1. 사용자가 농산물 종류, 거래 날짜, 조회 건수를 선택
-2. 선택한 조건과 농산물 분류 코드를 기준으로 요청 URL 구성
+2. 선택한 조건과 표준품목코드를 기준으로 요청 URL 구성
 3. OkHttp를 통해 공공데이터 API에 HTTP 요청
 4. Moshi를 사용해 응답 JSON을 Kotlin 데이터 클래스로 변환
 5. 변환된 경락가격 데이터를 LiveData로 전달
 6. Fragment에서 데이터를 관찰하고 검색 결과 화면 갱신
 
+**네트워크 통신**
+- OkHttp로 공공데이터 API 요청 및 응답 처리
+- Kotlin Coroutines와 결합해 비동기 네트워크 요청 구현
+- `Dispatchers.IO`에서 요청을 실행해 메인 스레드와 분리
+
+**API 사용량**
+- 개발 및 테스트 과정에서 일일 트래픽 한도를 초과한 적은 없음
+- 다수의 사용자가 동시에 요청하는 상황은 검증하지 못했으며, 운영 규모가 커진다면 API 사용량 모니터링과 트래픽 증액 신청이 필요함
+
 ### 5.2. Room 기반 로컬 데이터 관리
 
-검색 결과를 저장하고 다시 조회할 수 있도록 검색 기록과 경락가격 상세 데이터를 별도의 Entity로 관리했습니다.
+검색 결과를 저장하고 다시 조회할 수 있도록 검색 기록과 경락가격 상세 데이터를 별도의 Entity로 관리
 
 **데이터 모델**
 
@@ -120,7 +135,7 @@ MVVM 구조를 기반으로 화면 구성, 데이터 처리, 네트워크 통신
 
 ### 5.3. Paging3 기반 로컬 데이터 조회
 
-저장된 검색 기록과 경락가격 데이터를 페이지 단위로 조회하기 위해 Paging3를 적용했습니다.
+저장된 검색 기록과 경락가격 데이터를 페이지 단위로 조회하기 위해 Paging3 적용
 
 **구현 과정**
 1. Room DAO에서 `PagingSource`를 반환하도록 데이터 조회
@@ -132,11 +147,11 @@ MVVM 구조를 기반으로 화면 구성, 데이터 처리, 네트워크 통신
 - `areItemsTheSame()`: 데이터 ID를 비교해 동일 항목인지 확인
 - `areContentsTheSame()`: 데이터 내용을 비교해 변경 여부 확인
 
-DiffUtil을 활용해 목록 항목의 동일 여부와 변경 여부를 구분하고, 필요한 항목만 갱신하도록 구성했습니다.
+DiffUtil을 활용해 목록 항목의 동일 여부와 변경 여부를 구분하고, 필요한 항목만 갱신
 
 ### 5.4. Coroutine 기반 비동기 처리 및 UI 상태 관리
 
-네트워크 요청과 데이터베이스 작업을 메인 스레드와 분리하고, 처리 결과를 UI에 전달하기 위해 Kotlin Coroutines와 LiveData를 활용했습니다.
+네트워크 요청과 데이터베이스 작업을 메인 스레드와 분리하고, 처리 결과를 UI에 전달하기 위해 Kotlin Coroutines와 LiveData를 활용
 
 - `viewModelScope`: ViewModel 생명주기에 맞춘 비동기 작업 실행
 - `Dispatchers.IO`: 네트워크 및 데이터베이스 작업 실행
@@ -147,14 +162,33 @@ DiffUtil을 활용해 목록 항목의 동일 여부와 변경 여부를 구분�
 ## 🛡️ 6. 예외 처리
 
 **네트워크 요청 예외 처리**
-- HTTP 요청을 Coroutine의 IO Dispatcher에서 실행해 메인 스레드와 분리
-- API 응답이 비어 있는 경우 오류 메시지 전달
-- `CoroutineExceptionHandler`를 활용해 처리되지 않은 Coroutine 예외 처리
-- 오류 메시지를 LiveData로 전달하고 Fragment에서 화면에 표시
-- 
+- API 응답 데이터가 비어 있는 경우 오류 메시지를 LiveData에 전달
+- `CoroutineExceptionHandler`를 통해 처리되지 않은 Coroutine 예외를 감지하고 예외 메시지를 LiveData에 전달
+- 조회 결과와 오류 메시지를 각각 LiveData로 관리하고, Fragment에서 오류 메시지를 화면에 표시
+  
 ## 💡 7. 회고 및 개선 방향
 
-- **데이터 모델링:** 검색 기록과 경락가격 상세 데이터를 별도 Entity로 분리하고 외래 키로 연결해 Room의 관계형 데이터 관리 방식 구현
-- **비동기 처리:** Coroutine과 LiveData를 활용해 네트워크 및 데이터베이스 작업과 UI 데이터 갱신을 분리하고, 비동기 데이터 처리 흐름 이해
-- **데이터 조회:** Paging3와 DiffUtil을 적용해 로컬 데이터를 페이지 단위로 조회하고, 변경된 항목을 효율적으로 갱신하는 구조 구현
-- **향후 개선:** 외부 API의 응답 지연과 일시적인 실패에 대응하기 위한 재시도 정책, 네트워크 연결이 없는 환경에서의 오프라인 조회, 외부 API 응답과 로컬 데이터베이스에 저장된 데이터 간 일관성 관리 필요
+- **잘한 점:** 검색 기록과 경락가격 상세 데이터를 별도 Entity로 분리하고 외래 키(ON DELETE CASCADE)로 연결해, 검색 기록 삭제 시 연관된 상세 데이터도 함께 삭제되도록 구현
+- **아쉬운 점:** 외부 API 요청 실패 시 오류 메시지를 전달하는 수준으로 처리했으며, 재시도나 로컬 저장 데이터를 활용한 대체 조회까지 구현하지 못함. 동시 사용자 상황에서의 API 호출량도 검증하지 못함
+- **향후 개선:**
+  - 네트워크 요청 안정성: 외부 API 응답 지연 및 일시적 실패에 대응하기 위한 재시도 정책 적용
+  - 오프라인 조회: 네트워크 연결이 없는 환경에서도 Room에 저장된 검색 기록과 경락가격 데이터를 조회할 수 있도록 개선
+  - 데이터 최신성 관리: 저장된 경락가격 데이터가 저장 시점의 값을 유지하므로, 최신 데이터 재조회 및 로컬 데이터 갱신 정책 추가
+  - API 사용량 관리: 사용량 모니터링 및 트래픽 한도 대응
+
+## ▶️ 8. 실행 방법
+
+<details>
+<summary>펼치기</summary>
+
+**개발 환경:** Kotlin 1.6.10, Android Gradle Plugin 7.1.2, compileSdk 32
+
+1. 공공데이터포털에서 "농수축산물 통합유통통계" 활용 신청 후 인증키를 발급받습니다.
+2. 인증키를 `local.properties`에 설정합니다
+3. Firebase 프로젝트를 만들고 앱의 `applicationId`와 같은 패키지명으로 Android 앱을 등록합니다.
+4. Authentication에서 이메일/비밀번호 로그인을 활성화하고, `google-services.json`을 `app/`에 넣습니다.
+5. Android Studio에서 빌드 후 실행합니다.
+
+> 개발 당시 발급받은 인증키는 활용기간이 지났을 수 있어, 실행하려면 본인 인증키가 필요합니다. 
+</details>
+
